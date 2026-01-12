@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Planner Pro - Dengan Kalender</title>
+    <style>
+        :root {
+            --primary: #4834d4;
+            --secondary: #686de0;
+            --danger: #eb4d4b;
+            --success: #6ab04c;
+            --bg: #f6f9fc;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0984e3 0%, #6c5ce7 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .app-card {
+            background: white;
+            width: 100%;
+            max-width: 480px;
+            border-radius: 25px;
+            padding: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+        }
+
+        header { border-bottom: 2px solid #f1f2f6; margin-bottom: 20px; padding-bottom: 10px; }
+        h1 { margin: 0; font-size: 1.5rem; color: #2d3436; }
+        #today-text { color: var(--secondary); font-size: 0.9rem; font-weight: bold; }
+
+        .input-section {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        input, select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            font-size: 0.9rem;
+        }
+
+        input[type="text"] { flex: 2; }
+        input[type="date"] { flex: 1; cursor: pointer; }
+
+        button.add-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button.add-btn:hover { background: var(--secondary); }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--primary);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .todo-item.completed { opacity: 0.5; text-decoration: line-through; border-left-color: #b2bec3; }
+
+        .todo-info { flex: 1; margin: 0 10px; }
+        .todo-info b { display: block; font-size: 1rem; }
+        .todo-info span { font-size: 0.75rem; color: #636e72; background: #dfe6e9; padding: 2px 6px; border-radius: 4px; }
+
+        .priority-high { border-left-color: var(--danger) !important; }
+        .priority-low { border-left-color: var(--success) !important; }
+
+        .delete-btn { color: var(--danger); border: none; background: none; cursor: pointer; font-size: 1.2rem; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <header>
+        <div id="today-text"></div>
+        <h1>Jadwal Kegiatan</h1>
+    </header>
+
+    <div class="input-section">
+        <div class="input-row">
+            <input type="text" id="task-name" placeholder="Nama kegiatan...">
+            <select id="task-priority">
+                <option value="normal">Biasa</option>
+                <option value="high">Penting 🔥</option>
+                <option value="low">Santai</option>
+            </select>
+        </div>
+        <div class="input-row">
+            <input type="date" id="task-date">
+            <button class="add-btn" onclick="saveTask()">Simpan Jadwal</button>
+        </div>
+    </div>
+
+    <div id="list-container"></div>
+</div>
+
+<script>
+    // Inisialisasi Data
+    let myTasks = JSON.parse(localStorage.getItem('my_task_manager')) || [];
+
+    // Tampilkan Tanggal Hari Ini di Header
+    const today = new Date();
+    document.getElementById('today-text').innerText = today.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    
+    // Set default tanggal input ke hari ini
+    document.getElementById('task-date').valueAsDate = today;
+
+    function saveTask() {
+        const name = document.getElementById('task-name');
+        const priority = document.getElementById('task-priority');
+        const date = document.getElementById('task-date');
+
+        if (name.value === "" || date.value === "") {
+            alert("Lengkapi nama kegiatan dan tanggalnya!");
+            return;
+        }
+
+        const newTask = {
+            id: Date.now(),
+            name: name.value,
+            priority: priority.value,
+            date: date.value,
+            status: false
+        };
+
+        myTasks.push(newTask);
+        name.value = "";
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        const container = document.getElementById('list-container');
+        container.innerHTML = "";
+
+        // Urutkan berdasarkan tanggal (paling dekat dulu)
+        myTasks.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+        myTasks.forEach(task => {
+            // Format tanggal agar lebih enak dibaca (contoh: 12 Jan)
+            const dateObj = new Date(task.date);
+            const formattedDate = dateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
+            const div = document.createElement('div');
+            div.className = `todo-item priority-${task.priority} ${task.status ? 'completed' : ''}`;
+            div.innerHTML = `
+                <input type="checkbox" ${task.status ? 'checked' : ''} onchange="toggleStatus(${task.id})">
+                <div class="todo-info">
+                    <b>${task.name}</b>
+                    <span>📅 ${formattedDate}</span>
+                </div>
+                <button class="delete-btn" onclick="deleteTask(${task.id})">🗑️</button>
+            `;
+            container.appendChild(div);
+        });
+
+        localStorage.setItem('my_task_manager', JSON.stringify(myTasks));
+    }
+
+    function toggleStatus(id) {
+        myTasks = myTasks.map(t => t.id === id ? {...t, status: !t.status} : t);
+        updateDisplay();
+    }
+
+    function deleteTask(id) {
+        if(confirm("Hapus jadwal ini?")) {
+            myTasks = myTasks.filter(t => t.id !== id);
+            updateDisplay();
+        }
+    }
+
+    // Jalankan tampilan saat pertama buka
+    updateDisplay();
+</script>
+
+</body>
+</html>
